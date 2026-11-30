@@ -17,7 +17,7 @@
     <form method="get">
       <label for="category">Category</label>
       <select id="category" name="category" onchange="this.form.submit()">
-        <option value="">All categories</option>
+        <option value="">Recommended for you</option>
         {% for c in categories %}
           <option value="{{ c.name }}" {% if c.name == category %}selected{% endif %}>{{ c.name }} ({{ c.total }})</option>
         {% endfor %}
@@ -28,6 +28,10 @@
       {% endif %}
     </form>
   </div>
+
+  {% if needs_onboarding %}
+  	<p class="muted rec-note">Want picks tailored to you? <a href="/onboarding">Answer a few quick questions</a> and we'll recommend places here.</p>
+  {% endif %}
 
   {% if markers %}
     <ul class="place-grid">

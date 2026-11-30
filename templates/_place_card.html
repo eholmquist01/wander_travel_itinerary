@@ -8,6 +8,9 @@
     {% if marker.address %}
       <p class="card-date">{{ marker.address }}</p>
     {% endif %}
+	{% if marker.reason %}
+      <p class="place-reason">{{ marker.reason }}</p>
+    {% endif %}
     <p class="place-rating">
       {% if marker.stars is not none %}
         <span class="stars-badge">&#9733; {{ marker.stars }}</span>
