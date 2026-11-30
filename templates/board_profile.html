@@ -76,6 +76,16 @@
     </div>
   {% endif %}
 
+	<details class="danger-zone">
+   		<summary>Delete my account</summary>
+    	<p class="muted">This permanently deletes your account, the boards you created, and your preferences. Boards shared with you stay with their owners.</p>
+    	<form method="post" action="/account/delete" onsubmit="return confirm('Permanently delete your account and all boards you created? This cannot be undone.');">
+      	<label for="delete-password">Confirm your password</label>
+      	<input type="password" id="delete-password" name="password" required>
+      	<button class="btn-small btn-danger" type="submit">Delete account</button>
+      </form>
+  	</details>
+
   <script>
     document.querySelectorAll("[data-open]").forEach(function (button) {
       button.addEventListener("click", function () {

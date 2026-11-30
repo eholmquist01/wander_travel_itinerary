@@ -9,7 +9,9 @@ from queries import (get_db, select_marker_by_location, select_top_markers, get_
                     user_on_board, get_marker, get_board_marker_ids, select_places, get_city_categories,
                     add_marker_to_board, get_board_markers, remove_marker_from_board, get_board_members, search_users, add_collaborator,
                     can_view_board, can_edit_board, is_board_owner, select_onboarding_pairs, save_onboarding, select_user_onboarding,
-                    save_trip_vibe, select_trip_vibe)
+                    save_trip_vibe, select_trip_vibe,
+                    delete_user, get_owned_board_images, verify_password)
+from recommend import get_recommendations
                     # remove_collaborator,
                     #if we're gonna add invites we also need to make sure create_invite, get_pending_invite, get_invite, and delete_invite are created.
 
@@ -175,6 +177,31 @@ def logout():
     session.clear()
     return redirect("/login")
 
+# Delete user acct 
+@app.route("/account/delete", methods=["POST"])
+def remove_account():
+    if "user_id" not in session:
+        return redirect("/login")
+    user_id = session["user_id"]
+
+    if not verify_password(user_id, request.form.get("password", "")):
+        flash("Wrong password. Your account was not deleted.")
+        return redirect("/profile")
+
+    images = get_owned_board_images(user_id)      # grab filenames BEFORE the rows disappear
+    if not delete_user(user_id):
+        flash("Couldn't delete your account.")
+        return redirect("/profile")
+
+    for filename in images:                       # clean up uploaded board photos
+        path = os.path.join(UPLOAD_DIR, filename)
+        if os.path.exists(path):
+            os.remove(path)
+
+    session.clear()                               # log them out
+    flash("Your account has been deleted.")
+    return redirect("/login")
+
 # Accessed after Login
 @app.route("/profile")
 def profile():
@@ -308,11 +335,26 @@ def browse_places(board_id):
         return redirect("/profile")
 
     category = request.args.get("category", "").strip()
-    markers = select_places(board["destination"], category, 50)
+    needs_onboarding = False
+    markers = None
+    if not category:
+        markers = get_recommendations(session["user_id"], board)
+        needs_onboarding = markers is None
+    if markers is None:
+        markers = select_places(board["destination"], category, 50)   # original behavior
     categories = get_city_categories(board["destination"])
     saved_ids = get_board_marker_ids(board_id)
     return render_template("places.html", board=board, markers=markers,
-                           saved_ids=saved_ids, category=category, categories=categories)
+                           saved_ids=saved_ids, category=category, categories=categories,
+                           needs_onboarding=needs_onboarding)
+
+
+
+    #markers = select_places(board["destination"], category, 50)
+    #categories = get_city_categories(board["destination"])
+    #saved_ids = get_board_marker_ids(board_id)
+    #return render_template("places.html", board=board, markers=markers,
+    #                       saved_ids=saved_ids, category=category, categories=categories)
 
 # Add a place to a board
 @app.route("/boards/<int:board_id>/add/<business_id>", methods=["POST"])

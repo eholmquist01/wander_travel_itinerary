@@ -147,9 +147,46 @@ def delete_board(board_id, user_id):
 
 #Delete user
 def delete_user(user_id):
-    return execute("DELETE FROM Users WHERE user_id = %s",
-            (user_id,)
-    )
+    db = get_db()
+    cursor = db.cursor()
+    try:
+        ### boards this user OWNS are deleted entirely (children first, then the board).
+        ### collaborators on those boards lose access; that is the expected result.
+        cursor.execute("SELECT board_id FROM Boards WHERE creator_id = %s", (user_id,))
+        owned = [row["board_id"] for row in cursor.fetchall()]
+        for board_id in owned:
+            for table in ("Boards_Have", "BoardTripVibe", "Users_Create"):
+                cursor.execute(f"DELETE FROM {table} WHERE board_id = %s", (board_id,))
+            cursor.execute("DELETE FROM Boards WHERE board_id = %s", (board_id,))
+
+        ### boards owned by OTHER people stay; just remove this user as a collaborator.
+        cursor.execute("DELETE FROM Users_Create WHERE user_id = %s", (user_id,))
+
+        ### the user's onboarding / taste answers.
+        for table in ("UserPairAnswers", "UserInterests", "UserOnboarding"):
+            cursor.execute(f"DELETE FROM {table} WHERE user_id = %s", (user_id,))
+
+        ### the account itself
+        cursor.execute("DELETE FROM Users WHERE user_id = %s", (user_id,))
+        deleted = cursor.rowcount
+        db.commit()
+        return deleted
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        cursor.close()
+        db.close()
+
+def get_owned_board_images(user_id):
+    rows = query("SELECT image_filename FROM Boards WHERE creator_id = %s AND image_filename IS NOT NULL",
+                 (user_id,))
+    return [row["image_filename"] for row in rows]
+
+def verify_password(user_id, password):
+    row = query("SELECT 1 AS ok FROM Users WHERE user_id = %s AND password = %s",
+                (user_id, password), one=True)
+    return row is not None
 
 #Change board name by id
 def update_board_name(new_name, board_id, user_id):
@@ -596,3 +633,38 @@ def get_city_candidates(city, min_places=3):
         "HAVING COUNT(DISTINCT Reviews.business_id) >= %s",
         (city, min_places))
     return [row["user_id"] for row in rows]
+
+def select_neighbor_reviews(city, yelp_user_ids):
+    if not yelp_user_ids:
+        return []
+    placeholders = ", ".join(["%s"] * len(yelp_user_ids))
+    return query(
+        "SELECT Reviews.business_id, Reviews.user_id, AVG(Reviews.stars) AS stars "
+        "FROM Reviews "
+        "JOIN Markers ON Markers.business_id = Reviews.business_id "
+        f"WHERE Markers.city = %s AND Reviews.user_id IN ({placeholders}) "
+        "GROUP BY Reviews.business_id, Reviews.user_id",
+        (city, *yelp_user_ids))
+
+def select_shadow_likes(yelp_user_ids):
+    if not yelp_user_ids:
+        return []
+    placeholders = ", ".join(["%s"] * len(yelp_user_ids))
+    return query(
+        "SELECT yelp_user_id, bucket FROM ShadowInterests "
+        f"WHERE feeling = 'like' AND yelp_user_id IN ({placeholders})",
+        tuple(yelp_user_ids))
+
+def select_place_buckets(city):
+    placeholders = ", ".join(["%s"] * len(TRAVEL_BUCKETS))
+    return query(
+        "SELECT DISTINCT Markers.business_id, CategoryMap.bucket, Categories.name AS category "
+        "FROM Markers "
+        "JOIN MarkerCategories ON MarkerCategories.business_id = Markers.business_id "
+        "JOIN Categories ON Categories.category_id = MarkerCategories.category_id "
+        "JOIN CategoryMap ON CategoryMap.category = Categories.name "
+        "WHERE Markers.city = %s AND CategoryMap.type = 'specific' "
+        f"AND CategoryMap.bucket IN ({placeholders}) "
+        "ORDER BY Markers.business_id, Categories.name",
+        (city, *TRAVEL_BUCKETS))
+
