@@ -120,14 +120,6 @@
       </div>
     </section>
 
-    {# ---------- Perfect day ---------- #}
-    <section class="{{ 'ob-panel' if editing else 'ob-step' }}" id="step-free" data-label="Your perfect day">
-      <h2 class="ob-question">Your perfect day on a trip</h2>
-      <p class="muted ob-hint">Optional.</p>
-      <textarea class="ob-textarea" name="free_text" rows="4"
-                placeholder="e.g. Local coffee, a walk around town, live music at night">{{ free_text }}</textarea>
-    </section>
-
     {% if editing %}
       {# Save bar stays at the bottom of the screen while scrolling #}
       <div class="ob-savebar">
