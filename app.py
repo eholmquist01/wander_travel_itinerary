@@ -106,9 +106,16 @@ def render_onboarding(pairs, answers, interests, free_text, editing, start_step=
                            editing=editing, max_likes=MAX_LIKES, start_step=start_step,
                            pair_icons=PAIR_ICONS, pair_images=pair_images(pairs))
 
-# Stage 1 + 2 access points
+# Landing page: send people to log in (or to their boards if already logged in)
 @app.route("/")
 def home():
+    if "user_id" in session:
+        return redirect("/profile")
+    return redirect("/login")
+
+# The course project page (stages, team) that used to be the landing page
+@app.route("/about")
+def about():
     return send_from_directory(".", "index.html")
 
 @app.route("/project.html")

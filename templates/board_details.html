@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% from "_place_card.html" import place_card %}
-{% block title %}{{ board.title }} - Wander{% endblock %}
+{% block title %}{{ board.title }} - waNDer{% endblock %}
 
 {% block content %}
-  <a class="back-link" href="/profile">Back to my boards</a>
-
   <div class="page-header">
     <div>
       <h1>{{ board.title }}</h1>
@@ -12,8 +10,12 @@
         {{ board.destination }}{% if board.time_created %}, created {{ board.time_created.strftime('%b %d, %Y') }}{% endif %}
       </p>
     </div>
-    <a class="btn" href="/boards/{{ board.board_id }}/places">Add places</a>
-    <a class="btn" href="/boards/{{ board.board_id }}/vibe">Trip vibe</a>
+    {% if markers %}
+      <div class="header-actions">
+        <a class="btn" href="/boards/{{ board.board_id }}/places">Add places</a>
+        <a class="btn btn-outline" href="/boards/{{ board.board_id }}/vibe">Trip vibe</a>
+      </div>
+    {% endif %}
   </div>
 
   {% if markers %}
@@ -26,7 +28,10 @@
     <div class="empty-state">
       <h2>No places yet</h2>
       <p class="muted">Browse places in {{ board.destination }} and add the ones you want to visit.</p>
-      <a class="btn" href="/boards/{{ board.board_id }}/places">Add places</a>
+      <div class="button-row">
+        <a class="btn" href="/boards/{{ board.board_id }}/places">Add places</a>
+        <a class="btn btn-outline" href="/boards/{{ board.board_id }}/vibe">Trip vibe</a>
+      </div>
     </div>
   {% endif %}
 
