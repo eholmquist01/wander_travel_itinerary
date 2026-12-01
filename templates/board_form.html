@@ -1,24 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Create a Board | waNDer{% endblock %}
+{% block title %}Create a board - waNDer{% endblock %}
 
-{% block content %} 
+{% block content %}
+<div class="auth">
+  <div class="auth-card">
+    <h2>Create a board</h2>
+    <p class="auth-sub">Planning a trip?</p>
 
-<div class="card">
-	<h1>Create A Board</h1> 
-	<p>Planning a Trip?</p> 
-	<hr /> 
-	<form method="POST"> 
-		<label for="title"><b>Board Name</b></label> 
-		<input type="text" name="title" id="title" maxlength="50" required/> 
-		<label for="destination">Destination</label>
-		<select name="destination" id="destination" required>
-			<option value="">Choose a city</option>
-			{% for city in cities %}
-				<option value="{{ city }}">{{ city }}</option>
-			{% endfor %}
-		</select>
-		<hr />
-		<button type="submit">Create Board</button> 
-	</form> 
-</div> 
-{% endblock %} 
+    <form method="post">
+      <label for="title">Board name</label>
+      <input type="text" placeholder="Enter board name" name="title" id="title" maxlength="50" required>
+
+      <label for="destination">Destination</label>
+      <select name="destination" id="destination" required>
+        <option value="">Choose a city</option>
+        {% for city in cities %}
+          <option value="{{ city }}">{{ city }}</option>
+        {% endfor %}
+      </select>
+
+      <button type="submit">Create board</button>
+    </form>
+
+    <p class="auth-switch"><a href="/profile">Back to my boards</a></p>
+  </div>
+</div>
+{% endblock %}

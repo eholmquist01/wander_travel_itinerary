@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}My boards - Wander{% endblock %}
+{% block title %}My boards - waNDer{% endblock %}
 
 {% block content %}
   <div class="page-header">
@@ -76,15 +76,24 @@
     </div>
   {% endif %}
 
-	<details class="danger-zone">
-   		<summary>Delete my account</summary>
-    	<p class="muted">This permanently deletes your account, the boards you created, and your preferences. Boards shared with you stay with their owners.</p>
-    	<form method="post" action="/account/delete" onsubmit="return confirm('Permanently delete your account and all boards you created? This cannot be undone.');">
-      	<label for="delete-password">Confirm your password</label>
-      	<input type="password" id="delete-password" name="password" required>
-      	<button class="btn-small btn-danger" type="submit">Delete account</button>
-      </form>
-  	</details>
+  <div class="account-actions">
+    <button class="btn-small btn-danger" type="button" data-open="delete-account-dialog">Delete my account</button>
+  </div>
+
+  <dialog id="delete-account-dialog">
+    <h3>Delete my account</h3>
+    <p class="muted">This permanently deletes your account, the boards you created, and your preferences. Boards shared with you stay with their owners.</p>
+
+    <form method="post" action="/account/delete" class="menu-section" onsubmit="return confirm('Permanently delete your account and all boards you created? This cannot be undone.');">
+      <label for="delete-password">Confirm your password</label>
+      <input type="password" id="delete-password" name="password" required>
+      <button class="btn-small btn-danger" type="submit">Delete account</button>
+    </form>
+
+    <form method="dialog">
+      <button class="btn-small btn-outline" type="submit" formnovalidate>Cancel</button>
+    </form>
+  </dialog>
 
   <script>
     document.querySelectorAll("[data-open]").forEach(function (button) {
