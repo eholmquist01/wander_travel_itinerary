@@ -2,6 +2,43 @@
 {% from "_icons.html" import icon %}
 {% block title %}{% if editing %}Your preferences{% else %}Welcome{% endif %} - Wander{% endblock %}
 
+{# One this-or-that question. Used by both the step-by-step and the all-on-one-page layouts. #}
+{% macro pair_question(pair, heading_tag) %}
+  {% set field = "pair_" ~ pair.pair_key %}
+  {% set current = answers.get(pair.pair_key, "") %}
+  {% set icons = pair_icons.get(pair.pair_key, ("sparkle", "sparkle")) %}
+  {% set images = pair_images.get(pair.pair_key, {}) %}
+  <{{ heading_tag }} class="ob-question">{{ pair.question }}</{{ heading_tag }}>
+  <fieldset class="ob-pair">
+    <legend class="visually-hidden">{{ pair.question }}</legend>
+    <div class="ob-pair-options">
+      {% for side, text, icon_name in [("A", pair.option_a, icons[0]), ("B", pair.option_b, icons[1])] %}
+        <label class="ob-option">
+          <input type="radio" name="{{ field }}" value="{{ side }}" {% if current == side %}checked{% endif %}>
+          <span class="ob-option-card{% if images.get(side) %} has-image{% endif %}">
+            {% if images.get(side) %}
+              <img class="ob-option-img" src="{{ images[side] }}" alt="">
+            {% else %}
+              <span class="ob-option-icon">{{ icon(icon_name, 34) }}</span>
+            {% endif %}
+            <span class="ob-option-text">{{ text }}</span>
+            <span class="ob-option-check">{{ icon("check", 16) }}</span>
+          </span>
+        </label>
+        {% if side == "A" %}<span class="ob-or" aria-hidden="true">or</span>{% endif %}
+      {% endfor %}
+    </div>
+    <div class="ob-mini-choices">
+      {% for value, text in [("both", "Both"), ("neither", "Neither"), ("", "Skip")] %}
+        <label class="ob-pill">
+          <input type="radio" name="{{ field }}" value="{{ value }}" {% if current == value %}checked{% endif %}>
+          <span>{{ text }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
 {% block content %}
 <div class="ob">
 
@@ -11,64 +48,43 @@
 
   <header class="ob-hero">
     <h1>{% if editing %}Your travel preferences{% else %}How do you like to travel?{% endif %}</h1>
-    <p class="muted">{% if editing %}Update your answers anytime.{% else %}A few quick questions so we can match you with travelers like you.{% endif %}</p>
+    <p class="muted">{% if editing %}Change anything below, then save.{% else %}A few quick questions so we can match you with travelers like you.{% endif %}</p>
   </header>
 
-  <form id="onboarding" class="ob-form" method="post" action="/onboarding"
-        data-start="{{ start_step }}" data-max-likes="{{ max_likes }}">
+  <form id="onboarding" class="ob-form{% if editing %} ob-form-all{% endif %}" method="post" action="/onboarding"
+        data-mode="{{ 'all' if editing else 'steps' }}" data-start="{{ start_step }}" data-max-likes="{{ max_likes }}">
     <input type="hidden" name="editing" value="{{ 1 if editing else 0 }}">
 
-    <div class="ob-progress" hidden>
-      <div class="ob-progress-text">
-        <span data-progress-label></span>
-        <span class="muted" data-progress-count></span>
-      </div>
-      <div class="ob-progress-track"><div class="ob-progress-bar"></div></div>
-    </div>
-
-    {# ---------- Step 1: this or that, one pair per screen ---------- #}
-    {% for pair in pairs %}
-      {% set field = "pair_" ~ pair.pair_key %}
-      {% set current = answers.get(pair.pair_key, "") %}
-      {% set icons = pair_icons.get(pair.pair_key, ("sparkle", "sparkle")) %}
-      {% set images = pair_images.get(pair.pair_key, {}) %}
-      <section class="ob-step ob-pair-step" data-label="Quick picks">
-        <h2 class="ob-question">{{ pair.question }}</h2>
-
-        <fieldset class="ob-pair">
-          <legend class="visually-hidden">{{ pair.question }}</legend>
-          <div class="ob-pair-options">
-            {% for side, text, icon_name in [("A", pair.option_a, icons[0]), ("B", pair.option_b, icons[1])] %}
-              <label class="ob-option">
-                <input type="radio" name="{{ field }}" value="{{ side }}" {% if current == side %}checked{% endif %}>
-                <span class="ob-option-card{% if images.get(side) %} has-image{% endif %}">
-                  {% if images.get(side) %}
-                    <img class="ob-option-img" src="{{ images[side] }}" alt="">
-                  {% else %}
-                    <span class="ob-option-icon">{{ icon(icon_name, 34) }}</span>
-                  {% endif %}
-                  <span class="ob-option-text">{{ text }}</span>
-                  <span class="ob-option-check">{{ icon("check", 16) }}</span>
-                </span>
-              </label>
-              {% if side == "A" %}<span class="ob-or" aria-hidden="true">or</span>{% endif %}
-            {% endfor %}
-          </div>
-
-          <div class="ob-mini-choices">
-            {% for value, text in [("both", "Both"), ("neither", "Neither"), ("", "Skip")] %}
-              <label class="ob-pill">
-                <input type="radio" name="{{ field }}" value="{{ value }}" {% if current == value %}checked{% endif %}>
-                <span>{{ text }}</span>
-              </label>
-            {% endfor %}
-          </div>
-        </fieldset>
+    {% if editing %}
+      {# ---------- Preferences: everything on one page ---------- #}
+      <section class="ob-panel">
+        <h2 class="ob-question">Quick picks</h2>
+        <p class="muted ob-hint">Pick the one that sounds more like you.</p>
+        <div class="ob-pair-list">
+          {% for pair in pairs %}
+            <div class="ob-pair-item">{{ pair_question(pair, "h3") }}</div>
+          {% endfor %}
+        </div>
       </section>
-    {% endfor %}
+    {% else %}
+      {# ---------- First time: one question per screen ---------- #}
+      <div class="ob-progress" hidden>
+        <div class="ob-progress-text">
+          <span data-progress-label></span>
+          <span class="muted" data-progress-count></span>
+        </div>
+        <div class="ob-progress-track"><div class="ob-progress-bar"></div></div>
+      </div>
 
-    {# ---------- Step 2: interests ---------- #}
-    <section class="ob-step" id="step-interests" data-label="Your interests">
+      {% for pair in pairs %}
+        <section class="ob-step ob-pair-step" data-label="Quick picks">
+          {{ pair_question(pair, "h2") }}
+        </section>
+      {% endfor %}
+    {% endif %}
+
+    {# ---------- Interests ---------- #}
+    <section class="{{ 'ob-panel' if editing else 'ob-step' }}" id="step-interests" data-label="Your interests">
       <h2 class="ob-question">What are you into?</h2>
       <p class="muted ob-hint">Pick up to {{ max_likes }} favorites · <strong data-like-count>0</strong> chosen</p>
 
@@ -104,27 +120,31 @@
       </div>
     </section>
 
-    {# ---------- Step 3: free text and submit ---------- #}
-    <section class="ob-step" id="step-free" data-label="Your perfect day">
+    {# ---------- Perfect day ---------- #}
+    <section class="{{ 'ob-panel' if editing else 'ob-step' }}" id="step-free" data-label="Your perfect day">
       <h2 class="ob-question">Your perfect day on a trip</h2>
       <p class="muted ob-hint">Optional.</p>
       <textarea class="ob-textarea" name="free_text" rows="4"
                 placeholder="e.g. Local coffee, a walk around town, live music at night">{{ free_text }}</textarea>
-
-      <div class="ob-finish">
-        <button class="ob-btn ob-btn-primary" type="submit">
-          {% if editing %}Save changes{% else %}Finish{% endif %} {{ icon("arrow-right", 18) }}
-        </button>
-        {% if not editing %}
-          <a class="muted" href="/profile">Skip for now</a>
-        {% endif %}
-      </div>
     </section>
 
-    <div class="ob-nav" hidden>
-      <button class="ob-btn ob-btn-ghost" type="button" data-back>{{ icon("arrow-left", 18) }} Back</button>
-      <button class="ob-btn ob-btn-secondary" type="button" data-next>Next {{ icon("arrow-right", 18) }}</button>
-    </div>
+    {% if editing %}
+      {# Save bar stays at the bottom of the screen while scrolling #}
+      <div class="ob-savebar">
+        <a class="muted" href="/profile">Cancel</a>
+        <button class="ob-btn ob-btn-primary" type="submit">Save changes</button>
+      </div>
+    {% else %}
+      {# Back on the left; Next turns into Finish on the last screen #}
+      <div class="ob-nav">
+        <button class="ob-btn ob-btn-ghost" type="button" data-back hidden>{{ icon("arrow-left", 18) }} Back</button>
+        <div class="ob-nav-right">
+          <a class="muted" href="/profile">Skip for now</a>
+          <button class="ob-btn ob-btn-secondary" type="button" data-next hidden>Next {{ icon("arrow-right", 18) }}</button>
+          <button class="ob-btn ob-btn-primary" type="submit" data-finish>Finish {{ icon("arrow-right", 18) }}</button>
+        </div>
+      </div>
+    {% endif %}
   </form>
 </div>
 

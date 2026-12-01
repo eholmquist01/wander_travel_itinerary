@@ -555,8 +555,7 @@ dialog h3 {
   min-width: 220px;
 }
 
-/* ---------- Onboarding and trip vibe ---------- */
-/* Uses the site colors from :root, so it matches the rest of Wander. */
+/* ---- Onboarding and trip vibe --- */
 
 .ob {
   --ob-radius: 12px;
@@ -566,10 +565,13 @@ dialog h3 {
   margin: 0 auto;
 }
 
-/* The site styles every label as a bold block with a bottom margin; undo that for option cards */
 .ob label {
   margin: 0;
   font-weight: inherit;
+}
+
+.ob [hidden] {
+  display: none !important;
 }
 
 .ob .visually-hidden {
@@ -581,7 +583,7 @@ dialog h3 {
   white-space: nowrap;
 }
 
-/* ---------- Header ---------- */
+/* ---- Header ---- */
 
 .ob-hero {
   margin: 0 0 1.5rem;
@@ -601,7 +603,7 @@ dialog h3 {
   margin: 0;
 }
 
-/* ---------- Progress ---------- */
+/* ----- Progress ---- */
 
 .ob-progress {
   margin-bottom: 1.25rem;
@@ -631,7 +633,7 @@ dialog h3 {
   transition: width 0.35s ease;
 }
 
-/* ---------- Steps ---------- */
+/* --- Steps ---- */
 
 .ob-step,
 .ob-panel {
@@ -672,7 +674,7 @@ dialog h3 {
   border: none;
 }
 
-/* ---------- Big option cards (this-or-that and trip vibe) ---------- */
+/* --- Big option cards (this-or-that and trip vibe) ---- */
 
 .ob-option,
 .ob-pill,
@@ -682,7 +684,6 @@ dialog h3 {
   cursor: pointer;
 }
 
-/* Hide the real inputs but keep them usable by keyboard and screen readers */
 .ob input[type="radio"],
 .ob input[type="checkbox"] {
   position: absolute;
@@ -821,7 +822,6 @@ dialog h3 {
   outline-offset: 3px;
 }
 
-/* Both / Neither / Skip */
 .ob-mini-choices {
   display: flex;
   flex-wrap: wrap;
@@ -850,7 +850,7 @@ dialog h3 {
   color: #fff;
 }
 
-/* ---------- Interest tiles ---------- */
+/* -- Interest tiles ----- */
 
 .ob-interest-grid {
   display: grid;
@@ -859,7 +859,7 @@ dialog h3 {
 }
 
 .ob-interest {
-  min-width: 0;   /* fieldsets otherwise refuse to shrink and overflow the grid */
+  min-width: 0;
   margin: 0;
   padding: 1rem;
   border: 2px solid var(--line);
@@ -940,7 +940,7 @@ dialog h3 {
 .ob .is-disabled { cursor: not-allowed; }
 .ob .is-disabled span { opacity: 0.4; }
 
-/* ---------- Trip vibe ---------- */
+/* ----Trip vibe ----- */
 
 .ob-focus-grid {
   display: grid;
@@ -971,7 +971,7 @@ dialog h3 {
 
 .ob-vibe-grid .ob-option-card { min-height: 140px; }
 
-/* ---------- Text box and buttons ---------- */
+/* -- Text box and buttons ------ */
 
 .ob .ob-textarea {
   min-height: 110px;
@@ -999,9 +999,13 @@ dialog h3 {
   margin-bottom: 2.5rem;
 }
 
-.ob-nav[hidden] { display: none; }
+.ob-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-left: auto;
+}
 
-/* Same shape as the site's .btn */
 .ob .ob-btn {
   display: inline-flex;
   align-items: center;
@@ -1036,46 +1040,67 @@ dialog h3 {
   color: var(--purple-hover);
 }
 
-/* ---------- Small screens ---------- */
+/* ---- Preferences page -- */
 
-@media (max-width: 600px) {
-  .ob-hero { padding: 1.25rem; }
-  .ob-step, .ob-panel { padding: 1.4rem 1.1rem; }
-  .ob-pair-options { grid-template-columns: 1fr; gap: 1.4rem; }
-  .ob-option-card { min-height: 130px; }
-  .ob-vibe-grid { grid-template-columns: 1fr; }
+.ob-pair-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 1.75rem 1.5rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ob * { transition: none !important; animation: none !important; }
+.ob-pair-item .ob-question {
+  margin-bottom: 0.75rem;
+  font-size: 1.05rem;
 }
 
-.place-reason {
-  margin: 0 0 0.4rem;
-  color: var(--purple-dark);
-  background: var(--purple-light);
-  border-left: 3px solid var(--purple);
-  border-radius: 4px;
-  padding: 0.35rem 0.55rem;
-  font-size: 0.88rem;
+.ob-form-all .ob-option-card {
+  min-height: 115px;
+  padding: 1rem 0.75rem;
+  gap: 0.5rem;
 }
 
-.rec-note {
-  margin: 0 0 1rem;
+.ob-form-all .ob-option-icon {
+  width: 50px;
+  height: 50px;
 }
 
-.danger-zone {
-  margin-top: 2.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
+.ob-form-all .ob-option-icon svg {
+  width: 26px;
+  height: 26px;
 }
 
-.danger-zone summary {
-  cursor: pointer;
-  color: var(--danger);
-  font-weight: 600;
+.ob-form-all .ob-option-text {
+  font-size: 0.95rem;
 }
 
-.danger-zone form {
-  max-width: 320px;
+.ob-form-all .ob-or {
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 0.7rem;
+}
+
+.ob-form-all .ob-mini-choices {
+  margin-top: 0.7rem;
+}
+
+.ob-form-all .ob-pill span {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* Save bar stays at the bottom of the screen */
+.ob-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.25rem;
+  margin: 0 0 2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -6px 18px rgba(59, 31, 92, 0.08);
 }
