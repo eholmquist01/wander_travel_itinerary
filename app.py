@@ -140,7 +140,7 @@ def signup():
             db.commit()
             session["user_id"] = cursor.lastrowid
             session["name"] = name
-            return redirect("/profile")
+            return redirect("/onboarding")
         except pymysql.IntegrityError:
             flash("An account already exists.")
         finally:
