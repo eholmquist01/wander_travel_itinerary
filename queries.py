@@ -142,6 +142,7 @@ def delete_board(board_id, user_id):
         return 0
     
     execute("DELETE FROM Boards_Have WHERE board_id = %s", (board_id,))
+    execute("DELETE FROM BoardTripVibe WHERE board_id = %s", (board_id,))
     execute("DELETE FROM Users_Create WHERE board_id = %s", (board_id,))
     return execute("DELETE FROM Boards WHERE board_id = %s", (board_id,))
 
@@ -381,11 +382,7 @@ def save_onboarding(user_id, free_text, pair_answers, likes, dislikes):
     execute("DELETE FROM UserPairAnswers WHERE user_id = %s", (user_id,))
     execute("DELETE FROM UserInterests WHERE user_id = %s", (user_id,))
 
-    execute(
-        "INSERT INTO UserOnboarding (user_id, free_text) VALUES (%s, %s) "
-        "ON DUPLICATE KEY UPDATE free_text = VALUES(free_text)",
-        (user_id, free_text),
-    )
+    execute("INSERT IGNORE INTO UserOnboarding (user_id) VALUES (%s)", (user_id,))
 
     for pair_key, answer in pair_answers.items():
         execute(
@@ -410,24 +407,22 @@ def save_onboarding(user_id, free_text, pair_answers, likes, dislikes):
 def select_user_onboarding(user_id):
     pairs = query("SELECT pair_key, answer FROM UserPairAnswers WHERE user_id = %s", (user_id,))
     interests = query("SELECT bucket, feeling FROM UserInterests WHERE user_id = %s", (user_id,))
-    onboarding = query("SELECT free_text FROM UserOnboarding WHERE user_id = %s", (user_id,), one=True)
 
     answers = {row["pair_key"]: row["answer"] for row in pairs}
     feelings = {row["bucket"]: row["feeling"] for row in interests}
-    free_text = onboarding["free_text"] if onboarding else None
-    return answers, feelings, free_text
+    return answers, feelings, None
 
 # Boards: save or update a board's trip vibe (focus is a list of buckets)
-def save_trip_vibe(board_id, city, focus, vibe):
+def save_trip_vibe(board_id, focus, vibe):
     execute(
-        "INSERT INTO BoardTripVibe (board_id, city, focus, vibe) VALUES (%s, %s, %s, %s) "
-        "ON DUPLICATE KEY UPDATE city = VALUES(city), focus = VALUES(focus), vibe = VALUES(vibe)",
-        (board_id, city, ";".join(focus), vibe),
+        "INSERT INTO BoardTripVibe (board_id, focus, vibe) VALUES (%s, %s, %s) "
+        "ON DUPLICATE KEY UPDATE focus = VALUES(focus), vibe = VALUES(vibe)",
+        (board_id, ";".join(focus), vibe),
     )
 
 # Boards: a board's trip vibe, with focus as a list. None if not set yet.
 def select_trip_vibe(board_id):
-    row = query("SELECT city, focus, vibe FROM BoardTripVibe WHERE board_id = %s", (board_id,), one=True)
+    row = query("SELECT focus, vibe FROM BoardTripVibe WHERE board_id = %s", (board_id,), one=True)
     if row is None:
         return None
     row["focus"] = [b for b in (row["focus"] or "").split(";") if b]

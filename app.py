@@ -466,7 +466,7 @@ def trip_vibe(board_id):
                                    next_page=next_page, done_url=done_url, max_focus=MAX_FOCUS)
 
         # The city is the board's destination
-        save_trip_vibe(board_id, board["destination"], focus, vibe)
+        save_trip_vibe(board_id, focus, vibe)
         flash("Trip vibe saved.")
         return redirect(done_url)
 
