@@ -262,6 +262,16 @@ def add_collaborator(board_id, other_user_id):
         VALUES (%s, %s, 'collaborator')
     """, (board_id, other_user_id))
 
+# Remove a collaborator from a board. The owner can never be removed.
+# Returns the number of rows deleted (0 = not a collaborator, or is the owner)
+def remove_collaborator(board_id, other_user_id):
+    return execute(
+        "DELETE FROM Users_Create "
+        "WHERE board_id = %s AND user_id = %s "
+        "AND user_id <> (SELECT creator_id FROM Boards WHERE board_id = %s)",
+        (board_id, other_user_id, board_id))
+
+
 def user_on_board(board_id, user_id):
     row = query(
         "SELECT 1 AS ok FROM Users_Create WHERE board_id = %s AND user_id = %s",
