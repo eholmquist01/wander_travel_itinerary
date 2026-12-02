@@ -10,9 +10,9 @@ from queries import (get_db, select_marker_by_location, select_top_markers, get_
                     add_marker_to_board, get_board_markers, remove_marker_from_board, get_board_members, search_users, add_collaborator,
                     can_view_board, can_edit_board, is_board_owner, select_onboarding_pairs, save_onboarding, select_user_onboarding,
                     save_trip_vibe, select_trip_vibe,
+                    remove_collaborator,
                     delete_user, get_owned_board_images, verify_password)
 from recommend import get_recommendations
-                    # remove_collaborator,
                     #if we're gonna add invites we also need to make sure create_invite, get_pending_invite, get_invite, and delete_invite are created.
 
 # Onboarding Global Variables
@@ -270,6 +270,42 @@ def add_member(board_id):
     else:
         flash("Person already added, or doesn't exit")
     return redirect(f"/boards/{board_id}")
+
+# Remove Member from Board (owner removes anyone; a collaborator can remove themselves)
+@app.route("/boards/<int:board_id>/members/remove", methods=["POST"])
+def remove_member(board_id):
+    if "user_id" not in session:
+        return redirect("/login")
+
+    board = get_board(board_id)
+    if board is None or not user_on_board(board_id, session["user_id"]):
+        flash("Board not found.")
+        return redirect("/profile")
+
+    try:
+        target_id = int(request.form["user_id"])
+    except (KeyError, ValueError):
+        flash("Invalid user.")
+        return redirect(f"/boards/{board_id}")
+
+    is_owner = (board["creator_id"] == session["user_id"])
+    leaving = (target_id == session["user_id"])
+    if not (is_owner or leaving):
+        flash("Only the owner can remove people.")
+        return redirect(f"/boards/{board_id}")
+    if target_id == board["creator_id"]:
+        flash("The owner can't be removed from their own board.")
+        return redirect(f"/boards/{board_id}")
+
+    if remove_collaborator(board_id, target_id):
+        if leaving:
+            flash(f"You left {board['title']}.")
+            return redirect("/profile")
+        flash("Collaborator removed.")
+    else:
+        flash("That person isn't a collaborator on this board.")
+    return redirect(f"/boards/{board_id}")
+
 
 # Edit Board: change the name and/or image in one save
 @app.route("/boards/<int:board_id>/edit", methods=["POST"])
