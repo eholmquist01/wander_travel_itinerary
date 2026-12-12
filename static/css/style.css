@@ -1195,3 +1195,84 @@ dialog h3 {
   justify-content: center;
   margin-top: 1rem;
 }
+
+/* Voting CSS */
+.card-footer:has(.vote-box) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.vote-box { display: flex; align-items: center; gap: 0.4rem; }
+.vote-box form { margin: 0; }
+
+.vote-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 3.4rem;
+  padding: 0.3rem 0.7rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.vote-btn svg { flex-shrink: 0; }
+
+.vote-btn:hover {
+  background: var(--purple-light);
+  border-color: #b79ad9;
+  color: var(--purple);
+}
+
+.vote-btn:active { transform: scale(0.94); }
+.vote-btn:disabled { cursor: wait; }
+
+.vote-up.voted,
+.vote-up.voted:hover {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: #fff;
+}
+
+.vote-down.voted,
+.vote-down.voted:hover {
+  background: var(--muted);
+  border-color: var(--muted);
+  color: #fff;
+}
+
+.vote-up.voted svg { fill: currentColor; fill-opacity: 0.25; }
+
+.everyone-badge {
+  display: inline-block;
+  margin-bottom: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--purple);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.everyone-badge[hidden] { display: none; }
+
+/* Board page: ranked places read left to right, and cards in a row line up */
+.place-grid.ranked {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.25rem;
+  columns: auto;
+}
+
+.place-grid.ranked > li {
+  margin-bottom: 0;
+}

@@ -9,7 +9,7 @@ BUCKETS = ["food", "nightlife", "culture", "outdoors",
 FEELING_VALUE = {"like": 1, "dislike": -1}
 ANSWER_VALUE = {"A": 1, "B": -1}   # both / neither / skipped count as 0
 
-CACHE_SECONDS = 600
+CACHE_SECONDS = 24*3600
 _cache = {"shadow": None, "shadow_time": 0, "cities": {}}
 
 

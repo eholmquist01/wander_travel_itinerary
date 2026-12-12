@@ -1,7 +1,7 @@
 import os
 import uuid
 from urllib.parse import quote
-from flask import Flask, send_from_directory, render_template, flash, redirect, request, session
+from flask import Flask, send_from_directory, render_template, flash, redirect, request, session, jsonify
 import pymysql
 import pymysql.cursors
 from queries import (get_db, select_marker_by_location, select_top_markers, get_cities, get_boards_by_user,
@@ -10,9 +10,9 @@ from queries import (get_db, select_marker_by_location, select_top_markers, get_
                     add_marker_to_board, get_board_markers, remove_marker_from_board, get_board_members, search_users, add_collaborator,
                     can_view_board, can_edit_board, is_board_owner, select_onboarding_pairs, save_onboarding, select_user_onboarding,
                     save_trip_vibe, select_trip_vibe,
-                    remove_collaborator,
+                    remove_collaborator, get_my_vote, cast_vote, clear_vote, get_board_votes,
                     delete_user, get_owned_board_images, verify_password)
-from recommend import get_recommendations
+from recommend import get_recommendations, clear_recommendations
                     #if we're gonna add invites we also need to make sure create_invite, get_pending_invite, get_invite, and delete_invite are created.
 
 # Onboarding Global Variables
@@ -248,11 +248,73 @@ def board_details(board_id):
     if board is None or not user_on_board(board_id, session["user_id"]):
         flash("Board not found.")
         return redirect("/profile")
-    markers = get_board_markers(board_id)
+
+    markers = get_board_markers(board_id, session["user_id"])
+    members = get_board_members(board_id)
     is_owner = (board["creator_id"] == session["user_id"])
+    # Voting only makes sense with 2+ people, and only editors (owner/collaborator) can vote
+    show_votes = len(members) >= 2 and can_edit_board(board_id, session["user_id"])
     q = request.args.get("q", "").strip()
     user_results = search_users(q, board_id) if (is_owner and q) else []
-    return render_template("board_details.html", board=board, markers=markers, members=get_board_members(board_id), is_owner=is_owner, q=q, user_results=user_results)
+    return render_template("board_details.html", board=board, markers=markers, members=members,
+                           is_owner=is_owner, q=q, user_results=user_results, show_votes=show_votes)
+
+# Vote counts for everyone on the board, as JSON for the page's live updates
+def board_votes_json(board_id):
+    user_id = session["user_id"]
+    member_count = len(get_board_members(board_id))
+    places = []
+    for row in get_board_votes(board_id, user_id):
+        places.append({
+            "id": row["business_id"],
+            "ups": int(row["ups"]),
+            "downs": int(row["downs"]),
+            "my_vote": row["my_vote"],
+            "everyone_in": member_count >= 2 and int(row["ups"]) == member_count,
+        })
+    return jsonify(members=member_count,
+                   show_votes=member_count >= 2 and can_edit_board(board_id, user_id),
+                   places=places)
+
+# The board page asks this every few seconds, so other members' votes show up without reloading
+@app.route("/boards/<int:board_id>/votes")
+def board_votes(board_id):
+    if "user_id" not in session:
+        return jsonify(error="login"), 401
+    if get_board(board_id) is None or not can_view_board(board_id, session["user_id"]):
+        return jsonify(error="not found"), 404
+    return board_votes_json(board_id)
+
+# Vote a place up or down. Clicking the same button again takes the vote back.
+# The page sends votes with JavaScript (gets JSON back); without JavaScript it's a normal form post.
+@app.route("/boards/<int:board_id>/vote/<business_id>", methods=["POST"])
+def vote_place(board_id, business_id):
+    from_script = request.headers.get("X-Requested-With") == "fetch"
+    board, error = require_board(board_id, "edit")
+    if error:
+        return (jsonify(error="not allowed"), 403) if from_script else error
+
+    try:
+        vote = int(request.form.get("vote", ""))
+    except ValueError:
+        vote = 0
+    if vote not in (1, -1):
+        if from_script:
+            return jsonify(error="invalid vote"), 400
+        flash("Invalid vote.")
+        return redirect(f"/boards/{board_id}")
+
+    user_id = session["user_id"]
+    if get_my_vote(board_id, business_id, user_id) == vote:
+        clear_vote(board_id, business_id, user_id)
+    elif not cast_vote(board_id, business_id, user_id, vote):
+        if from_script:
+            return jsonify(error="not on board"), 404
+        flash("That place isn't on this board.")
+
+    if from_script:
+        return board_votes_json(board_id)
+    return redirect(f"/boards/{board_id}#place-{business_id}")
 
 # Add Member to Board
 @app.route("/boards/<int:board_id>/members/add", methods=["POST"])
@@ -478,6 +540,7 @@ def onboarding():
             return render_onboarding(pairs, answers, interests, free_text, editing, "step-interests")
 
         save_onboarding(user_id, free_text or None, answers, likes, dislikes)
+        clear_recommendations(user_id=user_id)
         flash("Your travel preferences are saved.")
         return redirect("/profile")
 
@@ -510,6 +573,7 @@ def trip_vibe(board_id):
 
         # The city is the board's destination
         save_trip_vibe(board_id, focus, vibe)
+        clear_recommendations(board_id=board_id)
         flash("Trip vibe saved.")
         return redirect(done_url)
 
@@ -526,5 +590,22 @@ def trip_vibe(board_id):
                            vibe_options=VIBE_OPTIONS, focus=focus, vibe=vibe,
                            next_page=next_page, done_url=done_url, max_focus=MAX_FOCUS)
 
+def warm_up_recommendations():
+    """Do the slow loading once at startup, so the first person to open a board doesn't wait."""
+    import time, matching, recommend
+    from queries import select_onboarding_pairs
+    start = time.time()
+    print("Loading recommendation data (this takes a bit)...")
+    pair_keys = [row["pair_key"] for row in select_onboarding_pairs()]
+    matching._shadow_vectors(pair_keys)              # every shadow profile
+    for city in get_cities():
+        matching._city_candidates(city)               # reviewers in each city
+        recommend._city_pool(city)                    # places in each city
+        print("  ready:", city)
+    print("Recommendations ready in", round(time.time() - start, 1), "seconds")
+
 if __name__ == "__main__":
+    # With debug=True Flask starts the app twice; only warm up in the copy that serves pages
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        warm_up_recommendations()
     app.run(host="0.0.0.0", port=5027, debug=True)

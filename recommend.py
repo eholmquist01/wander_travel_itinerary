@@ -4,7 +4,7 @@ from bisect import bisect_left
 import matching
 import queries
 
-TOP_N = 10                  # how many places to show
+TOP_N = 12                  # how many places to show
 MAX_PER_BUCKET = 3          # at most this many from one bucket
 MIN_NEIGHBOR_REVIEWS = 2    # a place needs >= 2 neighbors who reviewed it
 NEIGHBOR_WEIGHT = 0.6       # blend when >= 2 neighbors rated the place
@@ -16,7 +16,8 @@ PRIOR_WEIGHT = 10           # so a 5.0 from 2 reviews doesn't beat a 4.6 from 40
 FOCUS_BOOST = 0.15          # place is in one of the board's focus buckets
 VIBE_BOOST = 0.15           # max boost for famous / hidden gem
 GEM_MIN_STARS = 4.0         # a "hidden gem" must have good stars
-POOL_SECONDS = 600          # cache a city's places for 10 minutes (same idea as matching.py)
+POOL_SECONDS = 24*3600      # cache a city's places for 1 day (same idea as matching.py)
+REC_SECONDS = 300           # reuse a board's recommendations for 5 minutes
 
 ### Friendly names for reasons (same labels as BUCKET_LABELS in app.py)
 BUCKET_NAMES = {
@@ -26,6 +27,14 @@ BUCKET_NAMES = {
 }
 
 _pool_cache = {}   # {city: {"time", "places", "buckets", "counts"}}
+_rec_cache = {} # {(user_id, board_id): (time, results)}
+
+def clear_recommendations(user_id=None, board_id=None):
+    """Forget saved recommendations after preferences or a trip vibe change."""
+    print("CLEARING recommendations for user", user_id, "board", board_id)
+    for key in list(_rec_cache):
+        if (user_id is None or key[0] == user_id) and (board_id is None or key[1] == board_id):
+            del _rec_cache[key]
 
 def _city_pool(city):
     hit = _pool_cache.get(city)
@@ -117,17 +126,36 @@ def make_reason(city, place, primary, category, neighbor, likes, affinity, tags)
 
 
 def pick_top(ranked):
-    chosen, per_bucket = [], {}
+    chosen, used, per_bucket = [], set(), {}
+
+    # 1) best places first, at most MAX_PER_BUCKET from one category (keeps the list varied)
     for item in ranked:                                   # ranked is best-first
+        if len(chosen) == TOP_N:
+            break
         if per_bucket.get(item["primary"], 0) >= MAX_PER_BUCKET:
             continue
         chosen.append(item)
+        used.add(item["business_id"])
         per_bucket[item["primary"]] = per_bucket.get(item["primary"], 0) + 1
+
+    # 2) still short (most places fall in 1-2 categories): fill the rest by score, no category limit
+    for item in ranked:
         if len(chosen) == TOP_N:
             break
+        if item["business_id"] not in used:
+            chosen.append(item)
+            used.add(item["business_id"])
+
+    chosen.sort(key=lambda p: (-p["rec_score"], p["name"]))
     return chosen
 
 def get_recommendations(user_id, board):
+    # Same user + board within 5 minutes: reuse the last results (adding a place doesn't change them)
+    key = (user_id, board["board_id"])
+    hit = _rec_cache.get(key)
+    if hit and time.time() - hit[0] < REC_SECONDS:
+        return hit[1]
+
     city = board["destination"]
     vibe = queries.select_trip_vibe(board["board_id"])    # None -> skip the vibe step
 
@@ -177,5 +205,7 @@ def get_recommendations(user_id, board):
         ranked.append(item)
 
     ranked.sort(key=lambda p: (-p["rec_score"], p["name"]))
-    return pick_top(ranked)
+    result = pick_top(ranked)
+    _rec_cache[key] = (time.time(), result)
+    return result
 

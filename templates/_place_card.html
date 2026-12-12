@@ -1,6 +1,9 @@
-{% macro place_card(marker, board, action='none', saved=False, category='') %}
+{% macro place_card(marker, board, action='none', saved=False, category='', votes=False) %}
 <li class="card place-card" id="place-{{ marker.business_id }}">
   <div class="card-body">
+    {% if votes %}
+      <span class="everyone-badge" {% if not marker.everyone_in %}hidden{% endif %}>Everyone's in</span>
+    {% endif %}
     <h3 class="card-title">{{ marker.name }}</h3>
     {% if marker.categories %}
       <p class="place-category">{{ marker.categories.split(', ')[:3]|join(', ') }}</p>
@@ -25,6 +28,32 @@
 
   {% if action != 'none' %}
     <div class="card-footer">
+      {% if votes %}
+        <div class="vote-box">
+          <form method="post" action="/boards/{{ board.board_id }}/vote/{{ marker.business_id }}" class="vote-form">
+            <input type="hidden" name="vote" value="1">
+            <button class="vote-btn vote-up {% if marker.my_vote == 1 %}voted{% endif %}" type="submit"
+                    aria-pressed="{{ 'true' if marker.my_vote == 1 else 'false' }}" title="Like">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>
+              </svg>
+              <span class="vote-num">{{ marker.ups }}</span>
+            </button>
+          </form>
+          <form method="post" action="/boards/{{ board.board_id }}/vote/{{ marker.business_id }}" class="vote-form">
+            <input type="hidden" name="vote" value="-1">
+            <button class="vote-btn vote-down {% if marker.my_vote == -1 %}voted{% endif %}" type="submit"
+                    aria-pressed="{{ 'true' if marker.my_vote == -1 else 'false' }}" title="Not for me">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>
+              </svg>
+              <span class="vote-num">{{ marker.downs }}</span>
+            </button>
+          </form>
+        </div>
+      {% endif %}
       {% if action == 'add' %}
         {% if saved %}
           <span class="added-label">Added to board</span>
