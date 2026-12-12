@@ -140,7 +140,8 @@ def delete_board(board_id, user_id):
 
     if board is None:
         return 0
-    
+
+    execute("DELETE FROM BoardVotes WHERE board_id = %s", (board_id,))
     execute("DELETE FROM Boards_Have WHERE board_id = %s", (board_id,))
     execute("DELETE FROM BoardTripVibe WHERE board_id = %s", (board_id,))
     execute("DELETE FROM Users_Create WHERE board_id = %s", (board_id,))
@@ -156,11 +157,12 @@ def delete_user(user_id):
         cursor.execute("SELECT board_id FROM Boards WHERE creator_id = %s", (user_id,))
         owned = [row["board_id"] for row in cursor.fetchall()]
         for board_id in owned:
-            for table in ("Boards_Have", "BoardTripVibe", "Users_Create"):
+            for table in ("BoardVotes", "Boards_Have", "BoardTripVibe", "Users_Create"):
                 cursor.execute(f"DELETE FROM {table} WHERE board_id = %s", (board_id,))
             cursor.execute("DELETE FROM Boards WHERE board_id = %s", (board_id,))
 
         ### boards owned by OTHER people stay; just remove this user as a collaborator.
+        cursor.execute("DELETE FROM BoardVotes WHERE user_id = %s", (user_id,))
         cursor.execute("DELETE FROM Users_Create WHERE user_id = %s", (user_id,))
 
         ### the user's onboarding / taste answers.
@@ -265,11 +267,15 @@ def add_collaborator(board_id, other_user_id):
 # Remove a collaborator from a board. The owner can never be removed.
 # Returns the number of rows deleted (0 = not a collaborator, or is the owner)
 def remove_collaborator(board_id, other_user_id):
-    return execute(
+    removed = execute(
         "DELETE FROM Users_Create "
         "WHERE board_id = %s AND user_id = %s "
         "AND user_id <> (SELECT creator_id FROM Boards WHERE board_id = %s)",
         (board_id, other_user_id, board_id))
+    if removed:
+        execute("DELETE FROM BoardVotes WHERE board_id = %s AND user_id = %s",
+                (board_id, other_user_id))
+    return removed
 
 
 def user_on_board(board_id, user_id):
@@ -358,25 +364,42 @@ def add_marker_to_board(board_id, business_id):
         "WHERE NOT EXISTS (SELECT 1 FROM Boards_Have WHERE board_id = %s AND business_id = %s)",
         (board_id, business_id, board_id, business_id))
 
-def get_board_markers(board_id):
+def get_board_markers(board_id, user_id):
     return query(
         "SELECT Markers.business_id, Markers.name, Markers.address, Markers.city, "
         "Markers.stars, Markers.review_count, "
-        "GROUP_CONCAT(Categories.name ORDER BY Categories.name SEPARATOR ', ') AS categories "
+        "GROUP_CONCAT(Categories.name ORDER BY Categories.name SEPARATOR ', ') AS categories, "
+        "COALESCE(MAX(V.score), 0) AS score, "
+        "COALESCE(MAX(V.ups), 0) AS ups, "
+        "COALESCE(MAX(V.downs), 0) AS downs, "
+        "MAX(Mine.vote) AS my_vote, "
+        "(COALESCE(MAX(V.ups), 0) = (SELECT COUNT(*) FROM Users_Create WHERE board_id = %s)) AS everyone_in "
         "FROM Boards_Have "
         "JOIN Markers ON Markers.business_id = Boards_Have.business_id "
+        "LEFT JOIN ("
+        "    SELECT business_id, SUM(vote) AS score, "
+        "           SUM(vote = 1) AS ups, SUM(vote = -1) AS downs "
+        "    FROM BoardVotes WHERE board_id = %s "
+        "    GROUP BY business_id"
+        ") AS V ON V.business_id = Boards_Have.business_id "
+        "LEFT JOIN BoardVotes AS Mine ON Mine.board_id = Boards_Have.board_id "
+        "    AND Mine.business_id = Boards_Have.business_id AND Mine.user_id = %s "
         "LEFT JOIN MarkerCategories ON MarkerCategories.business_id = Markers.business_id "
         "LEFT JOIN Categories ON Categories.category_id = MarkerCategories.category_id "
         "WHERE Boards_Have.board_id = %s "
         "GROUP BY Markers.business_id, Markers.name, Markers.address, Markers.city, "
         "Markers.stars, Markers.review_count "
-        "ORDER BY Markers.name",
-        (board_id,))
+        "ORDER BY score DESC, ups DESC, Markers.name",
+        (board_id, board_id, user_id, board_id))
 
 def remove_marker_from_board(board_id, business_id):
-    return execute(
+    removed = execute(
         "DELETE FROM Boards_Have WHERE board_id = %s AND business_id = %s",
         (board_id, business_id))
+    if removed:
+        execute("DELETE FROM BoardVotes WHERE board_id = %s AND business_id = %s",
+                (board_id, business_id))
+    return removed
 
 
 # Onboarding: this-or-that questions, in display order
@@ -673,3 +696,38 @@ def select_place_buckets(city):
         "ORDER BY Markers.business_id, Categories.name",
         (city, *TRAVEL_BUCKETS))
 
+## Voting functions
+def get_my_vote(board_id, business_id, user_id):
+    row = query(
+        "SELECT vote FROM BoardVotes WHERE board_id = %s AND business_id = %s AND user_id = %s",
+        (board_id, business_id, user_id), one=True)
+    return row["vote"] if row else None
+
+def cast_vote(board_id, business_id, user_id, vote):
+    return execute(
+        "INSERT INTO BoardVotes (board_id, business_id, user_id, vote) "
+        "SELECT %s, %s, %s, %s FROM DUAL "
+        "WHERE EXISTS (SELECT 1 FROM Boards_Have WHERE board_id = %s AND business_id = %s) "
+        "ON DUPLICATE KEY UPDATE vote = %s",
+        (board_id, business_id, user_id, vote, board_id, business_id, vote))
+
+def clear_vote(board_id, business_id, user_id):
+    return execute(
+        "DELETE FROM BoardVotes WHERE board_id = %s AND business_id = %s AND user_id = %s",
+        (board_id, business_id, user_id))
+
+# Live vote counts for a board, best first (polled by the board page every few seconds)
+def get_board_votes(board_id, user_id):
+    return query(
+        "SELECT Boards_Have.business_id, "
+        "COALESCE(SUM(BoardVotes.vote = 1), 0) AS ups, "
+        "COALESCE(SUM(BoardVotes.vote = -1), 0) AS downs, "
+        "MAX(CASE WHEN BoardVotes.user_id = %s THEN BoardVotes.vote END) AS my_vote "
+        "FROM Boards_Have "
+        "JOIN Markers ON Markers.business_id = Boards_Have.business_id "
+        "LEFT JOIN BoardVotes ON BoardVotes.board_id = Boards_Have.board_id "
+        "    AND BoardVotes.business_id = Boards_Have.business_id "
+        "WHERE Boards_Have.board_id = %s "
+        "GROUP BY Boards_Have.business_id, Markers.name "
+        "ORDER BY COALESCE(SUM(BoardVotes.vote), 0) DESC, ups DESC, Markers.name",
+        (user_id, board_id))
