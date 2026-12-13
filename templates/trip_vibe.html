@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Trip vibe - {{ board.title }} - Wander{% endblock %}
+{% block title %}Trip vibe - {{ board.title }} - waNDer{% endblock %}
 
 {% block content %}
 <div class="ob">
@@ -12,7 +12,7 @@
   </header>
 
   <form id="trip-vibe" class="ob-form ob-form-flat" method="post" action="/boards/{{ board.board_id }}/vibe"
-        data-max-focus="{{ max_focus }}">
+        data-max-focus="{{ max_focus }}" {% if next_page == "places" %}data-loading{% endif %}>
     <input type="hidden" name="next" value="{{ next_page }}">
 
     <section class="ob-panel">
@@ -55,7 +55,7 @@
       <button class="ob-btn ob-btn-primary" type="submit">
         {% if next_page == "places" %}Save and add places{% else %}Save trip vibe{% endif %} {{ icon("arrow-right", 18) }}
       </button>
-      <a class="muted" href="{{ done_url }}">Skip for now</a>
+      <a class="muted" href="{{ done_url }}" {% if next_page == "places" %}data-loading{% endif %}>Skip for now</a>
     </div>
   </form>
 </div>

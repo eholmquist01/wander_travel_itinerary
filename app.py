@@ -225,17 +225,17 @@ def profile():
 def new_board():
     if "user_id" not in session:
         return redirect("/login")
-    if request.method=="POST":
+    if request.method == "POST":
         title = request.form["title"].strip()
         destination = request.form["destination"].strip()
 
         if not title or not destination:
             flash("Please give your board a title and destination")
             return render_template("board_form.html", cities=get_cities())
-        
+
         board_id = create_board(session["user_id"], title, destination)
-        flash(f"Created {title}. Add some places to it.")
-        return redirect(f"/boards/{board_id}/places")
+        flash(f"Created {title}. Tell us what this trip is about.")
+        return redirect(f"/boards/{board_id}/vibe?next=places")
     return render_template("board_form.html", cities=get_cities())
 
 # View Board Details: the places saved on this board

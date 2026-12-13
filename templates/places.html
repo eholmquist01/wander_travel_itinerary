@@ -16,7 +16,7 @@
   <div class="filter-bar">
     <form method="get">
       <label for="category">Category</label>
-      <select id="category" name="category" onchange="this.form.submit()">
+      <select id="category" name="category" onchange="if (!this.value) showLoading(); this.form.submit()">
         <option value="">Recommended for you</option>
         {% for c in categories %}
           <option value="{{ c.name }}" {% if c.name == category %}selected{% endif %}>{{ c.name }} ({{ c.total }})</option>
@@ -24,13 +24,13 @@
       </select>
       <noscript><button class="btn-small" type="submit">Filter</button></noscript>
       {% if category %}
-        <a href="/boards/{{ board.board_id }}/places">Clear filter</a>
+        <a href="/boards/{{ board.board_id }}/places" data-loading>Clear filter</a>
       {% endif %}
     </form>
   </div>
 
   {% if needs_onboarding %}
-  	<p class="muted rec-note">Want picks tailored to you? <a href="/onboarding">Answer a few quick questions</a> and we'll recommend places here.</p>
+    <p class="muted rec-note">Want picks tailored to you? <a href="/onboarding">Answer a few quick questions</a> and we'll recommend places here.</p>
   {% endif %}
 
   {% if markers %}

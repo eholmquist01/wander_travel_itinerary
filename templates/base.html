@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Wander{% endblock %}</title>
+  <title>{% block title %}waNDer{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
   <header class="navbar">
     <div class="navbar-inner">
-        <a class="brand" href="/">waNDer</a>
+      <a class="brand" href="/">waNDer</a>
 
       <nav class="nav-links">
         {% if session.user_id %}
@@ -35,6 +35,33 @@
 
     {% block content %}{% endblock %}
   </main>
+
+  <div id="loading" class="loading-overlay" hidden role="status" aria-live="polite">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <p>Finding recommendations for you&hellip;</p>
+    </div>
+  </div>
+
+  <script>
+    function showLoading() {
+      document.getElementById("loading").hidden = false;
+    }
+
+    // Hide the overlay again if the person comes back with the Back button
+    window.addEventListener("pageshow", function () {
+      document.getElementById("loading").hidden = true;
+    });
+
+    // Any link or form marked data-loading shows the overlay while the next page loads
+    document.querySelectorAll("[data-loading]").forEach(function (el) {
+      var eventName = el.tagName === "FORM" ? "submit" : "click";
+      el.addEventListener(eventName, function (e) {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        showLoading();
+      });
+    });
+  </script>
 
 </body>
 </html>

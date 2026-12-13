@@ -12,7 +12,7 @@
     </div>
     {% if markers %}
       <div class="header-actions">
-        <a class="btn" href="/boards/{{ board.board_id }}/places">Add places</a>
+        <a class="btn" href="/boards/{{ board.board_id }}/places" data-loading>Add places</a>
         <a class="btn btn-outline" href="/boards/{{ board.board_id }}/vibe">Trip vibe</a>
       </div>
     {% endif %}
@@ -29,7 +29,7 @@
       <h2>No places yet</h2>
       <p class="muted">Browse places in {{ board.destination }} and add the ones you want to visit.</p>
       <div class="button-row">
-        <a class="btn" href="/boards/{{ board.board_id }}/places">Add places</a>
+        <a class="btn" href="/boards/{{ board.board_id }}/places" data-loading>Add places</a>
         <a class="btn btn-outline" href="/boards/{{ board.board_id }}/vibe">Trip vibe</a>
       </div>
     </div>
